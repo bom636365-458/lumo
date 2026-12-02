@@ -681,9 +681,9 @@ function render(){
       <div class="quick rv">${CONFIG.quick.map((q,i)=>`<button data-go="${q[1]}" data-key="${q[2]||''}"><b>0${i+1}</b><span>${q[0].replace(' ','<br>')}</span></button>`).join('')}</div>`;
     h+=sec('대표작','눌러서 자세히',`<div class="feat">${CONFIG.works.map((w,i)=>`<div class="fp rv" data-w="${i}"><div class="im" data-par style="background-image:${im(w.img)};${w.zoom?`background-size:${w.zoom[0]*100}%;background-position:${w.zoom[1]}`:'background-position:top'}"></div><div><small>대표작 0${i+1}${w.badge?' · '+w.badge:''}</small><h4 class="disp">${w.title}</h4><p>${w.sub}</p></div><button class="arrow" aria-label="자세히">→</button></div>`).join('')}</div>`);
     const EDU=CONFIG.items.filter(i=>i.cat==='edu');
-    h+=sec('교육·학습 <em>전체</em><img class="mascot" src="'+IMG.mascot+'" alt="">',`${EDU.length}개`,`<div class="grid">${EDU.map(card).join('')}</div>`);
     h+=sec('영상제작 <em>전체</em>',`${CONFIG.items.filter(i=>i.cat==='video').length}개`,`<div class="grid">${CONFIG.items.filter(i=>i.cat==='video').map(card).join('')}</div>`);
     {const TL=CONFIG.items.filter(i=>i.cat==='tool'),HL=TL.filter(i=>i.name!=='N빵 정산 영수증');h+=sec('프로그램 제작',`${TL.length}개 중 8개`,`<div class="grid">${HL.slice(0,8).map(card).join('')}</div>`+(TL.length>8?`<div class="tback"><button class="back" data-c="tool">프로그램 제작 더 보기 →</button></div>`:''));}
+    h+=sec('교육·학습 <em>전체</em><img class="mascot" src="'+IMG.mascot+'" alt="">',`${EDU.length}개`,`<div class="grid">${EDU.map(card).join('')}</div>`);
     h+=sec('현장 <em>강의</em>',`사진 ${GROUPS.lec.length}장`,lecture());
     h+=sec('<em>저서</em>','교보문고',`<div class="grid">${CONFIG.items.filter(i=>i.cat==='lect').map(card).join('')}</div>`);
     h+=sec('성장 <em>기록</em>','10/30 ~ 11/8',stats(),'sstat');
