@@ -52,12 +52,28 @@
 <main>
   <!-- 목록 -->
   <section id="listView">
-    <div class="card drop">
-      <p><b>음원 파일 추가</b></p>
+    <div class="card" id="loginCard">
+      <p style="margin-top:0"><b>교재 음원 열기</b></p>
+      <div class="row">
+        <input type="password" id="pw" placeholder="비밀번호" style="font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;flex:1;min-width:140px">
+        <button id="loginBtn">열기</button>
+      </div>
+      <p id="loginMsg" class="muted" style="margin-bottom:0"></p>
+    </div>
+    <div class="card hidden" id="onlineCard">
+      <div class="row" style="justify-content:space-between">
+        <span id="onlineMsg" class="muted"></span>
+        <button id="logoutBtn">비밀번호 지우기</button>
+      </div>
+    </div>
+    <details class="card" id="localCard">
+      <summary><b>이 기기에서 음원 직접 추가</b></summary>
+    <div class="drop" style="margin-top:10px">
       <p class="muted">mp3를 고르면 본문만 찾아서 문장 단위로 자동으로 나눠요.<br>파일은 이 기기 브라우저 안에만 저장돼요.</p>
       <input type="file" id="fileIn" accept="audio/*" multiple><br><span class="muted">여러 파일을 한꺼번에 골라도 돼요 (100개 이상도 가능)</span>
       <p id="busy" class="muted"></p>
     </div>
+    </details>
     <div class="card">
       <ul class="tracks" id="tracks"></ul>
       <p id="empty" class="muted">아직 올린 음원이 없어요.</p>
@@ -190,17 +206,17 @@ async function renderList() {
     const disc = (t.no || '').split('-')[0] || '기타';
     if (disc !== lastDisc) { const h = document.createElement('li'); h.innerHTML = `<b>CD ${disc}</b>`; h.style.background = '#f1eee6'; ul.appendChild(h); lastDisc = disc; }
     const li = document.createElement('li');
-    const n = t.segs.filter(x => !x.off).length;
+    const n = t.segs ? t.segs.filter(x => !x.off).length + '문장' : '처음 열 때 문장 나누기';
     li.innerHTML = `<span class="num">${t.no || '—'}</span>
       <span class="t"><div>${t.page ? t.page + 'p · ' : ''}${t.no ? '트랙 ' + t.no : t.name}</div>
-      <div class="muted">${n}문장 · ${t.cur > 0 ? (t.cur + 1) + '번째까지 들음' : '시작 전'}</div></span>
-      <button data-page>페이지</button><button data-del>삭제</button>`;
+      <div class="muted">${n} · ${t.cur > 0 ? (t.cur + 1) + '번째까지 들음' : '시작 전'}</div></span>
+      ${t.remote ? (ADMIN ? '<button data-page>페이지</button>' : '') : '<button data-page>페이지</button><button data-del>삭제</button>'}`;
     li.querySelector('.t').onclick = () => openTrack(t.id);
     li.querySelector('.num').onclick = () => openTrack(t.id);
-    li.querySelector('[data-del]').onclick = async () => { if (confirm('이 음원을 지울까요?')) { await dbDel(t.id); renderList(); } };
-    li.querySelector('[data-page]').onclick = async () => {
+    if (li.querySelector('[data-del]')) li.querySelector('[data-del]').onclick = async () => { if (confirm('이 음원을 지울까요?')) { await dbDel(t.id); renderList(); } };
+    if (li.querySelector('[data-page]')) li.querySelector('[data-page]').onclick = async () => {
       const p = prompt('교재 페이지 번호', t.page || ''); if (p === null) return;
-      t.page = p.trim(); await dbPut(t); renderList();
+      t.page = p.trim(); await dbPut(t); if (t.remote) pushRemote(t, { page:t.page }); renderList();
     };
     ul.appendChild(li);
   }
@@ -231,7 +247,22 @@ const act = () => T.segs.map((x, i) => ({ ...x, i })).filter(x => !x.off);
 async function openTrack(id) {
   T = await dbGet(id);
   if (url) URL.revokeObjectURL(url);
-  url = URL.createObjectURL(T.blob); audio.src = url;
+  if (T.remote) {
+    url = null; audio.src = T.url;
+    if (!T.segs) {
+      $('title').textContent = '문장 나누는 중…';
+      try {
+        const ac = new (window.AudioContext || window.webkitAudioContext)();
+        const buf = await ac.decodeAudioData(await (await fetch(T.url)).arrayBuffer());
+        T.segs = autoSegment(buf); T.auto = T.segs.map(x => ({ ...x })); T.dur = buf.duration;
+        await dbPut(T); if (ADMIN) pushRemote(T, { segs:T.segs });
+      } catch (err) { alert('음원을 불러오지 못했어요. 목록으로 돌아가 다시 눌러 주세요.\n' + err.message); $('title').textContent = '딕테이션 플레이어'; return; }
+    }
+    if (!T.auto) T.auto = T.segs.map(x => ({ ...x }));
+    if (!T.dur) T.dur = T.segs.length ? T.segs[T.segs.length - 1].e + 40 : 100;
+  } else {
+    url = URL.createObjectURL(T.blob); audio.src = url;
+  }
   audio.playbackRate = +$('rate').value;
   T.cur = Math.min(T.cur || 0, Math.max(0, act().length - 1));
   $('memo').value = T.memo || '';
@@ -245,7 +276,12 @@ $('backBtn').onclick = async () => {
   $('title').textContent = '딕테이션 플레이어'; renderList();
 };
 let saveTimer = null;
-function save() { clearTimeout(saveTimer); return T ? dbPut(T) : Promise.resolve(); }
+let lastSegsJSON = '';
+function save() {
+  clearTimeout(saveTimer); if (!T) return Promise.resolve();
+  if (T.remote && ADMIN) { const j = JSON.stringify(T.segs); if (j !== lastSegsJSON) { lastSegsJSON = j; pushRemote(T, { segs:T.segs }); } }
+  return dbPut(T);
+}
 function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 400); }
 
 function playRange(s, e) {
@@ -368,7 +404,46 @@ document.addEventListener('keydown', e => {
   else if (k === ' ') { e.preventDefault(); $('pauseBtn').click(); }
 });
 
-openDB().then(renderList);
+// ---------- 온라인 음원 (Supabase) ----------
+const API = 'https://dnthtqsnnucpwvosjhho.supabase.co/functions/v1/dictation';
+let ADMIN = false;
+async function callApi(body) {
+  const r = await fetch(API, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ password:localStorage.getItem('dict_pw') || '', ...body }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('오류 ' + r.status));
+  return j;
+}
+function pushRemote(t, data) {
+  callApi({ action:'save', id:t.rid, ...data }).catch(e => console.warn('저장 실패', e));
+}
+async function loadRemote() {
+  const pw = localStorage.getItem('dict_pw');
+  $('loginCard').classList.toggle('hidden', !!pw);
+  $('onlineCard').classList.toggle('hidden', !pw);
+  if (!pw) return;
+  $('onlineMsg').textContent = '음원 목록 불러오는 중…';
+  try {
+    const j = await callApi({});
+    ADMIN = !!j.admin;
+    for (const x of j.tracks) {
+      const id = 'r:' + x.id, old = await dbGet(id);
+      const segs = x.segs || old?.segs || null;
+      await dbPut({ id, rid:x.id, remote:true, name:x.name, no:trackNo(x.name), page:x.page || old?.page || '', url:x.url,
+        segs, auto:old?.auto || (segs && segs.map(y => ({ ...y }))), dur:old?.dur, cur:old?.cur || 0, memo:old?.memo || '' });
+    }
+    $('onlineMsg').textContent = `음원 ${j.tracks.length}개` + (ADMIN ? ' · 관리자 (구간 고치면 아이 화면에도 반영)' : '');
+    $('localCard').classList.toggle('hidden', !ADMIN && j.tracks.length > 0);
+  } catch (e) {
+    if (/비밀번호/.test(e.message)) { localStorage.removeItem('dict_pw'); $('loginMsg').textContent = e.message; loadRemote(); }
+    else $('onlineMsg').textContent = '불러오지 못했어요: ' + e.message + ' (저장된 목록으로 보여요)';
+  }
+  renderList();
+}
+$('loginBtn').onclick = () => { const v = $('pw').value.trim(); if (!v) return; localStorage.setItem('dict_pw', v); $('loginMsg').textContent = ''; loadRemote(); };
+$('pw').onkeydown = e => { if (e.key === 'Enter') $('loginBtn').click(); };
+$('logoutBtn').onclick = () => { localStorage.removeItem('dict_pw'); ADMIN = false; loadRemote(); };
+
+openDB().then(() => { renderList(); loadRemote(); });
 </script>
 </body>
 </html>
