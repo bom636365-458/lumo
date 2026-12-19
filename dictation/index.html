@@ -80,12 +80,14 @@
         <button id="fwd5">5초 ▶</button>
         <button id="fwd10">10초 ▶</button>
         <button id="pauseBtn">⏸ 멈춤</button>
+        <button id="firstBtn">⏮ 처음 문장</button>
         <button id="prevBtn">↶ 이전 문장</button>
+        <label class="muted">문장 <select id="jump"></select></label>
         <label class="muted">속도
           <select id="rate"><option>0.7</option><option>0.8</option><option>0.9</option><option selected>1</option><option>1.1</option></select>
         </label>
       </div>
-      <p class="muted" style="margin-bottom:0">키보드: <kbd>1</kbd> 다시 듣기 · <kbd>2</kbd> 다음으로 · <kbd>←</kbd> 5초 뒤로 · <kbd>→</kbd> 5초 앞으로 · <kbd>Space</kbd> 멈춤</p>
+      <p class="muted" style="margin-bottom:0">키보드: <kbd>1</kbd> 다시 듣기 · <kbd>2</kbd> 다음으로 · <kbd>←</kbd> 5초 뒤로 · <kbd>→</kbd> 5초 앞으로 · <kbd>Space</kbd> 멈춤 · <kbd>Home</kbd> 처음 문장<br>위 막대에서 문장 칸을 눌러도 그 문장으로 가요.</p>
     </div>
 
     <div class="card">
@@ -262,6 +264,7 @@ function play2() {
   playRange(a[T.cur].s, a[T.cur + 1].e);
   T.cur++; saveSoon(); renderPlayer();
 }
+function goTo(k) { if (k < 0) return; T.cur = k; saveSoon(); play1(); }
 function prev() {
   if (T.cur > 0) { T.cur--; saveSoon(); play1(); }
 }
@@ -284,7 +287,8 @@ function renderPlayer() {
   $('b1s').textContent = n ? `${T.cur + 1}번 문장` : '';
   $('b2s').textContent = n ? (T.cur + 1 < n ? `${T.cur + 1}번 + ${T.cur + 2}번` : '마지막 문장') : '';
   $('btn1').disabled = $('btn2').disabled = !n;
-  $('prevBtn').disabled = T.cur === 0;
+  $('prevBtn').disabled = $('firstBtn').disabled = T.cur === 0;
+  $('jump').innerHTML = a.map((x, k) => `<option value="${k}" ${k === T.cur ? 'selected' : ''}>${k + 1}번</option>`).join('');
   // 막대
   const bar = $('bar'), dur = T.dur || audio.duration || 1;
   bar.innerHTML = '';
@@ -292,6 +296,8 @@ function renderPlayer() {
   T.segs.forEach((x, i) => {
     const d = document.createElement('div');
     d.className = 'seg' + (x.off ? ' off' : '') + (i === curIdx ? ' cur' : '');
+    if (!x.off) d.onclick = ev => { ev.stopPropagation(); goTo(a.findIndex(z => z.i === i)); };
+    d.style.cursor = 'pointer';
     d.style.left = (x.s / dur * 100) + '%'; d.style.width = Math.max(0.3, (x.e - x.s) / dur * 100) + '%';
     bar.appendChild(d);
   });
@@ -343,7 +349,8 @@ $('playAll').onclick = () => { stopAt = null; playing = null; audio.currentTime 
 $('resetSeg').onclick = () => { if (confirm('손으로 고친 구간이 사라져요. 다시 나눌까요?')) { T.segs = T.auto.map(x => ({ ...x })); T.cur = 0; saveSoon(); renderPlayer(); } };
 
 // ---------- 버튼 · 키보드 ----------
-$('btn1').onclick = play1; $('btn2').onclick = play2; $('prevBtn').onclick = prev;
+$('btn1').onclick = play1; $('btn2').onclick = play2; $('prevBtn').onclick = prev; $('firstBtn').onclick = () => goTo(0);
+$('jump').onchange = e => goTo(+e.target.value);
 $('back5').onclick = () => skip(-5); $('fwd5').onclick = () => skip(5); $('fwd10').onclick = () => skip(10);
 $('pauseBtn').onclick = () => { if (audio.paused) { audio.play(); } else { audio.pause(); } };
 $('rate').onchange = e => { audio.playbackRate = +e.target.value; };
@@ -356,6 +363,7 @@ document.addEventListener('keydown', e => {
   else if (k === '2') { e.preventDefault(); play2(); }
   else if (k === 'ArrowLeft') { e.preventDefault(); skip(-5); }
   else if (k === 'ArrowRight') { e.preventDefault(); skip(5); }
+  else if (k === 'Home') { e.preventDefault(); goTo(0); }
   else if (k === ' ') { e.preventDefault(); $('pauseBtn').click(); }
 });
 
