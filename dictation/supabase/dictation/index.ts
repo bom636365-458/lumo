@@ -1,7 +1,7 @@
 // 딕테이션 플레이어 서버 함수 (Supabase Edge Function: dictation)
-// - 비밀번호(DICTATION_PASSWORD)가 맞으면 비공개 저장공간(dictation 버킷)의
+// - 링크 키(dictation_keys 표, role=child)가 맞으면 비공개 저장공간(dictation 버킷)의
 //   음원 목록과 6시간짜리 임시 재생 주소, 저장된 문장 구간을 돌려준다.
-// - 관리자 비밀번호(DICTATION_ADMIN_PASSWORD)면 문장 구간·페이지를 저장할 수 있다.
+// - role=admin 키면 문장 구간·페이지를 저장할 수 있다.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const BUCKET = "dictation";
@@ -37,16 +37,15 @@ Deno.serve(async (req) => {
   let body: any = {};
   try { body = await req.json(); } catch { /* 빈 요청 */ }
   const pw = String(body.password || "");
-  const child = Deno.env.get("DICTATION_PASSWORD") || "";
-  const admin = Deno.env.get("DICTATION_ADMIN_PASSWORD") || "";
-  const isAdmin = !!admin && pw === admin;
-  if (!isAdmin && !(child && pw === child)) {
-    await new Promise((r) => setTimeout(r, 800)); // 막 찍어보기 늦추기
-    return json({ error: "비밀번호가 맞지 않아요" }, 401);
+  const { data: k } = pw ? await sb.from("dictation_keys").select("role").eq("key", pw).maybeSingle() : { data: null };
+  const isAdmin = k?.role === "admin";
+  if (!k) {
+    await new Promise((r) => setTimeout(r, 800));
+    return json({ error: "링크가 맞지 않아요" }, 401);
   }
 
   if (body.action === "save") {
-    if (!isAdmin) return json({ error: "관리자 비밀번호가 필요해요" }, 403);
+    if (!isAdmin) return json({ error: "관리자 링크가 필요해요" }, 403);
     const { id, segs, page } = body;
     if (typeof id !== "string") return json({ error: "id 없음" }, 400);
     const row: Record<string, unknown> = { id, updated_at: new Date().toISOString() };

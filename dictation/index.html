@@ -54,8 +54,9 @@
   <section id="listView">
     <div class="card" id="loginCard">
       <p style="margin-top:0"><b>교재 음원 열기</b></p>
+      <p class="muted">받은 링크로 열면 자동으로 들어가져요. 아니면 링크 끝의 코드를 넣어 주세요.</p>
       <div class="row">
-        <input type="password" id="pw" placeholder="비밀번호" style="font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;flex:1;min-width:140px">
+        <input type="password" id="pw" placeholder="코드" style="font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;flex:1;min-width:140px">
         <button id="loginBtn">열기</button>
       </div>
       <p id="loginMsg" class="muted" style="margin-bottom:0"></p>
@@ -63,7 +64,7 @@
     <div class="card hidden" id="onlineCard">
       <div class="row" style="justify-content:space-between">
         <span id="onlineMsg" class="muted"></span>
-        <button id="logoutBtn">비밀번호 지우기</button>
+        <button id="logoutBtn">이 기기에서 나가기</button>
       </div>
     </div>
     <details class="card" id="localCard">
@@ -434,7 +435,7 @@ async function loadRemote() {
     $('onlineMsg').textContent = `음원 ${j.tracks.length}개` + (ADMIN ? ' · 관리자 (구간 고치면 아이 화면에도 반영)' : '');
     $('localCard').classList.toggle('hidden', !ADMIN && j.tracks.length > 0);
   } catch (e) {
-    if (/비밀번호/.test(e.message)) { localStorage.removeItem('dict_pw'); $('loginMsg').textContent = e.message; loadRemote(); }
+    if (/비밀번호|링크/.test(e.message)) { localStorage.removeItem('dict_pw'); $('loginMsg').textContent = e.message; loadRemote(); }
     else $('onlineMsg').textContent = '불러오지 못했어요: ' + e.message + ' (저장된 목록으로 보여요)';
   }
   renderList();
@@ -443,6 +444,7 @@ $('loginBtn').onclick = () => { const v = $('pw').value.trim(); if (!v) return; 
 $('pw').onkeydown = e => { if (e.key === 'Enter') $('loginBtn').click(); };
 $('logoutBtn').onclick = () => { localStorage.removeItem('dict_pw'); ADMIN = false; loadRemote(); };
 
+{ const k = new URLSearchParams(location.search).get('k'); if (k) { localStorage.setItem('dict_pw', k); history.replaceState(null, '', location.pathname); } }
 openDB().then(() => { renderList(); loadRemote(); });
 </script>
 </body>
