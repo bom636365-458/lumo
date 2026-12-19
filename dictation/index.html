@@ -23,6 +23,7 @@
   .big { display:grid; grid-template-columns:3fr 3fr 1fr; gap:12px; margin:14px 0; }
   .big button { padding:22px 8px; font-size:18px; font-weight:700; border-radius:16px; }
   .big .b1 { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .big #pauseBtn { font-size:15px; padding:22px 4px; }
   .big .b2 { background:var(--acc2); color:#fff; border-color:var(--acc2); }
   .big small { display:block; font-weight:400; font-size:13px; opacity:.9; margin-top:4px; }
   .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
@@ -74,7 +75,7 @@
       <div class="big">
         <button class="b1" id="btn1">1 다시 듣기<small id="b1s"></small></button>
         <button class="b2" id="btn2">2 다음으로<small id="b2s"></small></button>
-        <button id="pauseBtn">⏸<small>멈춤</small></button>
+        <button id="pauseBtn">⏸ 멈춤<small>누르면 이어 듣기</small></button>
       </div>
       <div class="row">
         <button id="back5">◀ 5초</button>
@@ -278,8 +279,8 @@ audio.ontimeupdate = () => {
   $('clock').textContent = fmt(audio.currentTime);
   drawHead();
 };
-audio.onpause = () => { $('pauseBtn').innerHTML = '▶<small>이어 듣기</small>'; };
-audio.onplay = () => { $('pauseBtn').innerHTML = '⏸<small>멈춤</small>'; };
+audio.onpause = () => { $('pauseBtn').innerHTML = '▶ 이어 듣기<small>누르면 멈춤</small>'; };
+audio.onplay = () => { $('pauseBtn').innerHTML = '⏸ 멈춤<small>누르면 이어 듣기</small>'; };
 
 function renderPlayer() {
   const a = act(), n = a.length;
